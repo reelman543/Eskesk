@@ -56,50 +56,67 @@ def discover_page_links(text: str, page_url: str) -> list[str]:
     return list(dict.fromkeys(candidates))
 
 
-def load_sources() -> list[tuple[str, str | None]]:
-    """Read channel names and URLs from sources.txt.
+def load_sources() -> list[tuple[str, str | None, str | None]]:
+    """Read optional category, channel name, and URL from sources.txt.
 
-    Accept a name on the preceding line, "Name | URL", or "Name URL".
-    Blank lines and lines beginning with # are ignored.
+    Accept:
+      Category | Channel name | URL
+      Category | Channel name   (on the line before the URL)
+      Channel name | URL
+      Channel name              (on the line before the URL)
     """
-    items: list[tuple[str, str | None]] = []
+    items: list[tuple[str, str | None, str | None]] = []
     pending_name: str | None = None
+    pending_category: str | None = None
     with open(SOURCES_FILE, encoding="utf-8-sig") as source_file:
         for raw_line in source_file:
             line = raw_line.strip()
             if not line or line.startswith("#"):
                 continue
 
-            if "|" in line:
-                possible_name, possible_url = line.rsplit("|", 1)
-                possible_url = possible_url.strip()
-                if possible_url.lower().startswith(("http://", "https://")):
-                    name, url = possible_name.strip(), possible_url
-                else:
-                    pending_name = line
-                    continue
+            parts = [part.strip() for part in line.split("|")]
+            if len(parts) >= 3 and parts[-1].lower().startswith(("http://", "https://")):
+                category, name = parts[0], parts[1]
+                url = "|".join(parts[2:]).strip()
+            elif len(parts) == 2 and parts[1].lower().startswith(("http://", "https://")):
+                category, name, url = None, parts[0], parts[1]
+            elif len(parts) == 2:
+                pending_category, pending_name = parts[0], parts[1]
+                continue
             elif line.lower().startswith(("http://", "https://")):
-                name, url = pending_name, line
+                category, name, url = pending_category, pending_name, line
             else:
-                parts = line.split()
+                tokens = line.split()
                 url_index = next(
-                    (index for index, part in enumerate(parts)
-                     if part.lower().startswith(("http://", "https://"))),
+                    (index for index, token in enumerate(tokens)
+                     if token.lower().startswith(("http://", "https://"))),
                     None,
                 )
                 if url_index is not None and url_index > 0:
-                    name = " ".join(parts[:url_index])
-                    url = " ".join(parts[url_index:])
+                    category, name, url = pending_category, " ".join(tokens[:url_index]), " ".join(tokens[url_index:])
                 else:
-                    pending_name = line
+                    pending_category, pending_name = None, line
                     continue
 
-            items.append((url, name or pending_name))
+            items.append((url, name or pending_name, category or pending_category))
             pending_name = None
+            pending_category = None
     return items
 
 
-def collect(source: str, channel_name: str | None = None) -> list[tuple[str, str]]:
+def make_extinf(name: str, category: str | None = None) -> str:
+    clean_name = " ".join(name.split())
+    clean_category = " ".join((category or "").split()).replace('"', "'")
+    if clean_category:
+        return f'#EXTINF:-1 group-title="{clean_category}",{clean_name}'
+    return f"#EXTINF:-1,{clean_name}"
+
+
+def collect(
+    source: str,
+    channel_name: str | None = None,
+    category: str | None = None,
+) -> list[tuple[str, str]]:
     parsed = urlparse(source)
     query = parsed.query.lower()
     # Direct channel endpoints (including HLS .m3u8 URLs) are playlist items.
@@ -112,20 +129,21 @@ def collect(source: str, channel_name: str | None = None) -> list[tuple[str, str
         or "extension=m3u8" in query
     )
     if is_direct_stream:
-        display_name = " ".join((channel_name or title_for(source)).split()).strip()
-        return [(f"#EXTINF:-1,{display_name}", source)]
+        name = channel_name or title_for(source)
+        return [(make_extinf(name, category), source)]
 
     body = fetch(source)
     if "#EXTM3U" in body[:2048].upper():
         return parse_playlist(body, source)
 
     if parsed.path.lower().endswith(".m3u"):
-        return [(f"#EXTINF:-1,{channel_name or title_for(source)}", source)]
+        return [(make_extinf(channel_name or title_for(source), category), source)]
 
     entries = []
     for link in discover_page_links(body, source):
-        entries.append((f"#EXTINF:-1,{title_for(link)}", link))
+        entries.append((make_extinf(channel_name or title_for(link), category), link))
     return entries
+
 
 def main() -> int:
     try:
@@ -140,9 +158,9 @@ def main() -> int:
 
     all_entries: list[tuple[str, str]] = []
     errors = []
-    for source, channel_name in sources:
+    for source, channel_name, category in sources:
         try:
-            found = collect(source, channel_name)
+            found = collect(source, channel_name, category)
             all_entries.extend(found)
             print(f"{source}: found {len(found)} entr(y/ies)")
         except (HTTPError, URLError, TimeoutError, ValueError, OSError) as error:

@@ -1,4 +1,6 @@
-# Write the channel name on the line before its URL, or as "Channel name | URL".
+# Format: Category | Channel name | URL
+# Or put "Category | Channel name" on the line before the URL.
+# You can also use only a channel name if no category is needed.
 # If a name is omitted, the source host name is used.
 NOW 70's
 https://lightning-now70s-samsungnz.amagi.tv/playlist720p.m3u8

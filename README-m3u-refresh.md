@@ -6,6 +6,6 @@ The repository is public, so both the source URLs and resulting playlist are pub
 
 https://raw.githubusercontent.com/reelman543/Eskesk/main/playlist.m3u
 
-In `sources.txt`, put a channel name on the line before its URL, or use `Channel name | URL`. The generated M3U uses that name in its `#EXTINF` entry. If you leave the name blank, the source host is used.
+In `sources.txt`, use `Category | Channel name | URL`, or put `Category | Channel name` on the line before the URL. The category becomes M3U's `group-title`, so Televizio groups the channels. You can leave out the category or use only a channel name.
 
 The playlist URL for Televizio is the raw file link above; the GitHub `blob` page is an HTML viewer.
