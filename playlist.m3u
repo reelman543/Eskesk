@@ -1,0 +1,7 @@
+#EXTM3U
+#EXTINF:-1,nexusconnects.org
+http://nexusconnects.org/play/live.php?mac=00%3A1A%3A79%3A37%3A12%3A02&stream=3&extension=ts
+#EXTINF:-1,tv24.site
+http://tv24.site/play/live.php?mac=00%3A1A%3A79%3A00%3A1B%3A53&stream=1066883&extension=m3u8
+#EXTINF:-1,8879.701395.xyz
+http://8879.701395.xyz:8880/live/C40F5243E35F05DA2E8AD0F4EE8B4CB2/227619
