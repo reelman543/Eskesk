@@ -56,7 +56,39 @@ def discover_page_links(text: str, page_url: str) -> list[str]:
     return list(dict.fromkeys(candidates))
 
 
-def collect(source: str) -> list[tuple[str, str]]:
+def load_sources() -> list[tuple[str, str | None]]:
+    """Read channel names and URLs from sources.txt.
+
+    Accept either a name on the preceding line, "Name | URL", or "Name URL".
+    Blank lines and lines beginning with # are ignored.
+    """
+    items: list[tuple[str, str | None]] = []
+    pending_name: str | None = None
+    with open(SOURCES_FILE, encoding="utf-8-sig") as source_file:
+        for raw_line in source_file:
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+
+            inline = re.match(r"^(.*?)\\s*\\|\\s*(https?://\\S+)$", line, flags=re.I)
+            if inline:
+                name, url = inline.group(1).strip(), inline.group(2)
+            elif line.lower().startswith(("http://", "https://")):
+                name, url = pending_name, line
+            else:
+                named_url = re.match(r"^(.+?)\\s+(https?://\\S+)$", line, flags=re.I)
+                if named_url:
+                    name, url = named_url.group(1).strip(), named_url.group(2)
+                else:
+                    pending_name = line
+                    continue
+
+            items.append((url, name or pending_name))
+            pending_name = None
+    return items
+
+
+def collect(source: str, channel_name: str | None = None) -> list[tuple[str, str]]:
     parsed = urlparse(source)
     query = parsed.query.lower()
     # Direct channel endpoints (including HLS .m3u8 URLs) are playlist items.
@@ -69,38 +101,37 @@ def collect(source: str) -> list[tuple[str, str]]:
         or "extension=m3u8" in query
     )
     if is_direct_stream:
-        return [(f"#EXTINF:-1,{title_for(source)}", source)]
+        display_name = re.sub(r"[\\r\\n]+", " ", channel_name or title_for(source)).strip()
+        return [(f"#EXTINF:-1,{display_name}", source)]
 
     body = fetch(source)
     if "#EXTM3U" in body[:2048].upper():
         return parse_playlist(body, source)
 
     if parsed.path.lower().endswith(".m3u"):
-        return [(f"#EXTINF:-1,{title_for(source)}", source)]
+        return [(f"#EXTINF:-1,{channel_name or title_for(source)}", source)]
 
     entries = []
     for link in discover_page_links(body, source):
         entries.append((f"#EXTINF:-1,{title_for(link)}", link))
     return entries
 
-
 def main() -> int:
     try:
-        with open(SOURCES_FILE, encoding="utf-8-sig") as source_file:
-            sources = [line.strip() for line in source_file if line.strip().lower().startswith(("http://", "https://"))]
+        sources = load_sources()
     except OSError as error:
         print(f"Cannot read {SOURCES_FILE}: {error}", file=sys.stderr)
         return 1
 
     if not sources:
-        print("Add at least one real source URL to sources.txt before running.", file=sys.stderr)
+        print("Add at least one source URL to sources.txt before running.", file=sys.stderr)
         return 1
 
     all_entries: list[tuple[str, str]] = []
     errors = []
-    for source in sources:
+    for source, channel_name in sources:
         try:
-            found = collect(source)
+            found = collect(source, channel_name)
             all_entries.extend(found)
             print(f"{source}: found {len(found)} entr(y/ies)")
         except (HTTPError, URLError, TimeoutError, ValueError, OSError) as error:
