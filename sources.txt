@@ -1,15 +1,11 @@
-# Format: Category | Channel name | URL
-# Or put "Category | Channel name" on the line before the URL.
-# You can also use only a channel name if no category is needed.
-# If a name is omitted, the source host name is used.
-NOW 70's
+# Format: Category | Channel name on one line, URL on the next.
+Müzik | NOW 70's
 https://lightning-now70s-samsungnz.amagi.tv/playlist720p.m3u8
-NOW 80's
+Müzik | NOW 80's
 https://lightning-now80s-samsungnz.amagi.tv/playlist720p.m3u8
-S SPORT
+Spor | S SPORT
 https://andro.evrenesoglu269.click/checklist/androstreamlivess1.m3u8
-FIFA WOMEN
+Spor | FIFA WOMEN
 https://cffda8ff.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/U2Ftc3VuZy1nYl9GSUZBUGx1c3dvbWVuX0hMUw/playlist.m3u8
-BEINSPORT HABER
+Haber | BEINSPORT HABER
 http://nexusconnects.org/play/live.php?mac=00%3A1A%3A79%3A12%3A96%3A60&stream=988864&extension=ts
-
