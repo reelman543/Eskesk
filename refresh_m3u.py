@@ -87,7 +87,7 @@ def collect(source: str) -> list[tuple[str, str]]:
 def main() -> int:
     try:
         with open(SOURCES_FILE, encoding="utf-8-sig") as source_file:
-            sources = [line.strip() for line in source_file if line.strip() and not line.lstrip().startswith("#") and ".invalid/" not in line]
+            sources = [line.strip() for line in source_file if line.strip().lower().startswith(("http://", "https://"))]
     except OSError as error:
         print(f"Cannot read {SOURCES_FILE}: {error}", file=sys.stderr)
         return 1
