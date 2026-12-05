@@ -70,13 +70,13 @@ def load_sources() -> list[tuple[str, str | None]]:
             if not line or line.startswith("#"):
                 continue
 
-            inline = re.match(r"^(.*?)\\s*\\|\\s*(https?://\\S+)$", line, flags=re.I)
+            inline = re.match(r"^(.*?)\s*\|\s*(https?://\S+)$", line, flags=re.I)
             if inline:
                 name, url = inline.group(1).strip(), inline.group(2)
             elif line.lower().startswith(("http://", "https://")):
                 name, url = pending_name, line
             else:
-                named_url = re.match(r"^(.+?)\\s+(https?://\\S+)$", line, flags=re.I)
+                named_url = re.match(r"^(.+?)\s+(https?://\S+)$", line, flags=re.I)
                 if named_url:
                     name, url = named_url.group(1).strip(), named_url.group(2)
                 else:
@@ -101,7 +101,7 @@ def collect(source: str, channel_name: str | None = None) -> list[tuple[str, str
         or "extension=m3u8" in query
     )
     if is_direct_stream:
-        display_name = re.sub(r"[\\r\\n]+", " ", channel_name or title_for(source)).strip()
+        display_name = re.sub(r"[\r\n]+", " ", channel_name or title_for(source)).strip()
         return [(f"#EXTINF:-1,{display_name}", source)]
 
     body = fetch(source)
