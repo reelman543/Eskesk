@@ -59,7 +59,7 @@ def discover_page_links(text: str, page_url: str) -> list[str]:
 def load_sources() -> list[tuple[str, str | None]]:
     """Read channel names and URLs from sources.txt.
 
-    Accept either a name on the preceding line, "Name | URL", or "Name URL".
+    Accept a name on the preceding line, "Name | URL", or "Name URL".
     Blank lines and lines beginning with # are ignored.
     """
     items: list[tuple[str, str | None]] = []
@@ -70,15 +70,26 @@ def load_sources() -> list[tuple[str, str | None]]:
             if not line or line.startswith("#"):
                 continue
 
-            inline = re.match(r"^(.*?)\s*\|\s*(https?://\S+)$", line, flags=re.I)
-            if inline:
-                name, url = inline.group(1).strip(), inline.group(2)
+            if "|" in line:
+                possible_name, possible_url = line.rsplit("|", 1)
+                possible_url = possible_url.strip()
+                if possible_url.lower().startswith(("http://", "https://")):
+                    name, url = possible_name.strip(), possible_url
+                else:
+                    pending_name = line
+                    continue
             elif line.lower().startswith(("http://", "https://")):
                 name, url = pending_name, line
             else:
-                named_url = re.match(r"^(.+?)\s+(https?://\S+)$", line, flags=re.I)
-                if named_url:
-                    name, url = named_url.group(1).strip(), named_url.group(2)
+                parts = line.split()
+                url_index = next(
+                    (index for index, part in enumerate(parts)
+                     if part.lower().startswith(("http://", "https://"))),
+                    None,
+                )
+                if url_index is not None and url_index > 0:
+                    name = " ".join(parts[:url_index])
+                    url = " ".join(parts[url_index:])
                 else:
                     pending_name = line
                     continue
@@ -101,7 +112,7 @@ def collect(source: str, channel_name: str | None = None) -> list[tuple[str, str
         or "extension=m3u8" in query
     )
     if is_direct_stream:
-        display_name = re.sub(r"[\r\n]+", " ", channel_name or title_for(source)).strip()
+        display_name = " ".join((channel_name or title_for(source)).split()).strip()
         return [(f"#EXTINF:-1,{display_name}", source)]
 
     body = fetch(source)
